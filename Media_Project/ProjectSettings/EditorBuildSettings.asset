@@ -1,0 +1,14 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1045 &1
+EditorBuildSettings:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Scenes: []
+  m_configObjects:
+    UnityEditor.XR.ARCore.ARCoreSettings: {fileID: 11400000, guid: 3870bfac0d654484d80e0ed079869119, type: 2}
+    UnityEditor.XR.ARKit.ARKitSettings: {fileID: 11400000, guid: 5fb32fdd0ab914f648b2538b1ea68823, type: 2}
+    com.unity.xr.arfoundation.simulation_settings: {fileID: 11400000, guid: dbd2f8b0d26ae4769a82e3a65027e1a2, type: 2}
+    com.unity.xr.magicleap.magic_leap_settings: {fileID: 11400000, guid: a36cbc1afb1b64471b1c9310b85ffe3f, type: 2}
+    com.unity.xr.management.loader_settings: {fileID: 11400000, guid: f625ffba01d174dedbd8e46dd78540df, type: 2}
+    com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 20f161051027346da97d1ca9e9204e24, type: 2}
