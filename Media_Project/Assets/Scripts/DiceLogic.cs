@@ -6,18 +6,16 @@ public class PhysicsDiceRoller : MonoBehaviour
     [Header("Throw Settings")]
     public float throwForce = 3f;    // upward/sideways push
     public float torqueForce = 10f;  // spin force
+    public float spinFactor = 1f;
 
     [Header("Spawn Settings")]
     public Transform boardCenter;    // optional reference
     public float spawnHeight = 0.5f; // height above board
 
     [Header("Face Mapping (opposites sum to 7)")]
-    public int posY = 1;
-    public int negY = 6;
-    public int posX = 3;
-    public int negX = 4;
-    public int posZ = 2;
-    public int negZ = 5;
+    public int posY = 2, negY = 5;
+    public int posX = 4, negX = 3;
+    public int posZ = 1, negZ = 6;
 
     private Rigidbody rb;
     private bool isRolling = false;
@@ -27,6 +25,7 @@ public class PhysicsDiceRoller : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        rb.maxAngularVelocity = 50f; // allow fast spins; will be updated per roll by spinFactor
         rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
     }
 
@@ -67,8 +66,9 @@ public class PhysicsDiceRoller : MonoBehaviour
         Vector3 forceDir = (Vector3.up + Random.onUnitSphere * 0.5f).normalized;
         rb.AddForce(forceDir * throwForce, ForceMode.Impulse);
 
-        // Add spin
-        rb.AddTorque(Random.onUnitSphere * torqueForce, ForceMode.Impulse);
+        // Spin speed factor (affects both allowed angular speed and applied torque)
+        rb.maxAngularVelocity = Mathf.Max(7f, 50f * Mathf.Max(0.2f, spinFactor));
+        rb.AddTorque(Random.onUnitSphere * (torqueForce * spinFactor), ForceMode.Impulse);
 
         isRolling = true;
     }
