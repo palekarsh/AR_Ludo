@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Events; 
 
 [RequireComponent(typeof(Rigidbody))]
 public class PhysicsDiceRoller : MonoBehaviour
@@ -17,6 +18,16 @@ public class PhysicsDiceRoller : MonoBehaviour
     public int posX = 4, negX = 3;
     public int posZ = 1, negZ = 6;
 
+    public class TurnController : MonoBehaviour
+{
+    public PawnPiece selectedPawn; // set this when the player clicks a pawn
+
+    public void OnDiceRolled(int value)
+    {
+        if (selectedPawn != null)
+            selectedPawn.MoveByRoll(value);
+    }
+}
     private Rigidbody rb;
     private bool isRolling = false;
 
