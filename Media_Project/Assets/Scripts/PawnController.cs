@@ -1,28 +1,64 @@
 using UnityEngine;
 using System.Collections;
 
+[System.Serializable]
+public class PlayerPath
+{
+    [Header("Shared ring path")]
+    public WaypointSystem mainRing;    // shared outer loop
+    public int startIndex;             // where this pawn enters the ring
+    public int homeEntryIndex;         // ring index where pawn leaves to home
+
+    [Header("Home stretch path")]
+    public Transform[] homeTiles;      // ordered transforms for this pawn’s color lane
+}
+
 public class PawnController : MonoBehaviour
 {
-    public WaypointSystem path;
-    public int currentWaypointIndex = -1; // -1 = in base
+    [Header("Path for this pawn/color")]
+    public PlayerPath path;
+
+    [Header("Movement")]
     public float moveSpeed = 2f;
-    [Tooltip("Optional: assign the renderers to highlight when selectable")]
-    public Renderer[] highlightRenderers;
 
     [HideInInspector] public bool isMoving = false;
-    public bool IsInPlay => currentWaypointIndex >= 0;
+    public bool IsInPlay => onRing || inHome;
 
-    private Color? originalEmission;
+    // Internal state
+    private bool onRing = false;
+    private bool inHome = false;
+    private int ringIndex = -1;
+    private int homeIndex = -1;
 
-    private void OnMouseDown()
+    /// <summary>
+    /// Puts the pawn on the board at startIndex (used when dice == 6).
+    /// </summary>
+    public void EnterBoard()
     {
-        // Requires a Collider on this GameObject (SphereCollider recommended)
-        GameManager.Instance.OnPawnSelected(this);
-    }
+        if (IsInPlay) return;
+        if (path == null || path.mainRing == null)
+        {
+            Debug.LogError($"{name}: Path/MainRing not assigned.");
+            return;
+        }
 
+        onRing = true;
+        inHome = false;
+        ringIndex = path.startIndex;
+
+        var wp = path.mainRing.GetWaypoint(ringIndex);
+        if (wp == null)
+        {
+            Debug.LogError($"{name}: StartIndex {path.startIndex} invalid.");
+            return;
+        }
+
+        SnapToXZ(wp.position);
+    }
     public void Move(int steps)
     {
-        if (!isMoving) StartCoroutine(MoveSteps(steps));
+        if (!IsInPlay || isMoving || steps <= 0) return;
+        StartCoroutine(MoveSteps(steps));
     }
 
     private IEnumerator MoveSteps(int steps)
@@ -30,86 +66,129 @@ public class PawnController : MonoBehaviour
         isMoving = true;
         float fixedY = transform.position.y;
 
-        for (int i = 0; i < steps; i++)
+        for (int s = 0; s < steps; s++)
         {
-            int nextIndex = currentWaypointIndex + 1;
-
-            if (nextIndex >= path.TotalWaypoints)
+            if (onRing)
             {
-                Debug.Log("Pawn has reached the end of the path.");
-                break;
+                // If we're exactly at home-entry, the next step goes into home lane
+                if (ringIndex == path.homeEntryIndex)
+                {
+                    onRing = false;
+                    inHome = true;
+                    homeIndex = -1;
+                }
+                else
+                {
+                    // advance on ring (wrap)
+                    ringIndex = (ringIndex + 1) % path.mainRing.TotalWaypoints;
+                    var nextWp = path.mainRing.GetWaypoint(ringIndex);
+                    if (nextWp == null) { Debug.LogError($"{name}: Ring wp {ringIndex} null."); break; }
+
+                    yield return MoveToXZ(nextWp.position, fixedY);
+                    continue; // step consumed
+                }
             }
 
-            Transform nextWaypoint = path.GetWaypoint(nextIndex);
-            Vector3 targetPosition = new Vector3(nextWaypoint.position.x, fixedY, nextWaypoint.position.z);
-
-            // Face direction
-            Vector3 direction = (targetPosition - transform.position);
-            Vector3 flatDir = new Vector3(direction.x, 0f, direction.z);
-            if (flatDir.sqrMagnitude > 0.0001f)
+            if (inHome)
             {
-                Quaternion look = Quaternion.LookRotation(flatDir.normalized, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, look, 0.35f);
-            }
+                int nextHome = homeIndex + 1;
+                if (path.homeTiles == null || nextHome >= path.homeTiles.Length)
+                {
+                    // exact roll rule: cannot move further this turn
+                    break;
+                }
 
-            while (Vector3.Distance(transform.position, targetPosition) > 0.01f)
-            {
-                transform.position = Vector3.MoveTowards(transform.position, targetPosition, moveSpeed * Time.deltaTime);
-                yield return null;
-            }
+                var next = path.homeTiles[nextHome];
+                if (next == null) { Debug.LogError($"{name}: Home tile {nextHome} null."); break; }
 
-            transform.position = targetPosition;
-            currentWaypointIndex = nextIndex;
-            yield return new WaitForSeconds(0.05f);
+                yield return MoveToXZ(next.position, fixedY);
+                homeIndex = nextHome;
+
+                // reached final home tile → vanish
+                if (homeIndex == path.homeTiles.Length - 1)
+                {
+                    gameObject.SetActive(false);
+                    isMoving = false;
+                    yield break;
+                }
+            }
         }
 
         isMoving = false;
+    }
+    // Add inside PawnController class:
 
-        // If you implemented "disappear at end"
-        if (currentWaypointIndex >= path.TotalWaypoints - 1)
-        {
-            GameManager.Instance.OnPawnReachedEnd(this);
-            gameObject.SetActive(false);
-            yield break;
-        }
+   public bool IsInBase => !IsInPlay; // or: !onRing && !inHome
 
-        GameManager.Instance.OnPawnMoveComplete();
+    private void OnMouseDown()
+    {
+    if (GameManager.Instance != null)
+        GameManager.Instance.OnPawnSelected(this);
     }
 
-    public void EnterBoard()
+[Header("Highlight (optional)")]
+public Renderer[] highlightRenderers;   // assign MeshRenderer(s) here
+[SerializeField] private Color highlightColor = Color.yellow;
+[SerializeField] private float highlightIntensity = 1.5f;
+
+private Color? _originalEmission;
+
+public void SetHighlight(bool on)
+{
+    if (highlightRenderers == null || highlightRenderers.Length == 0) return;
+
+    foreach (var r in highlightRenderers)
     {
-        if (currentWaypointIndex == -1)
+        if (r == null) continue;
+        var mat = r.material;
+
+        if (!_originalEmission.HasValue)
         {
-            currentWaypointIndex = 0;
-            Vector3 entry = path.GetWaypoint(0).position;
-            transform.position = new Vector3(entry.x, transform.position.y, entry.z);
-            GameManager.Instance.OnPawnMoveComplete();
-        }
-    }
-
-    // --- Optional highlight (works if material supports emission) ---
-    public void SetHighlight(bool on)
-    {
-        if (highlightRenderers == null || highlightRenderers.Length == 0) return;
-
-        foreach (var r in highlightRenderers)
-        {
-            if (r == null) continue;
-
-            var mat = r.material;
-            if (!originalEmission.HasValue)
-                originalEmission = mat.IsKeywordEnabled("_EMISSION") ? mat.GetColor("_EmissionColor") : Color.black;
-
-            if (on)
-            {
-                mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor", Color.yellow * 1.5f);
-            }
+            if (mat.IsKeywordEnabled("_EMISSION"))
+                _originalEmission = mat.GetColor("_EmissionColor");
             else
-            {
-                if (originalEmission.HasValue)
-                    mat.SetColor("_EmissionColor", originalEmission.Value);
-            }
+                _originalEmission = Color.black;
         }
+
+        if (on)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", highlightColor * highlightIntensity);
+        }
+        else
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.SetColor("_EmissionColor", _originalEmission.Value);
+        }
+    }
+}
+
+
+    // -------- Helpers --------
+    private IEnumerator MoveToXZ(Vector3 target, float y)
+    {
+        Vector3 targetPos = new Vector3(target.x, y, target.z);
+
+        // rotate to face direction (flat)
+        Vector3 flat = new Vector3(targetPos.x - transform.position.x, 0f, targetPos.z - transform.position.z);
+        if (flat.sqrMagnitude > 0.0001f)
+        {
+            Quaternion look = Quaternion.LookRotation(flat.normalized, Vector3.up);
+            transform.rotation = Quaternion.Slerp(transform.rotation, look, 0.35f);
+        }
+
+        while (Vector3.Distance(transform.position, targetPos) > 0.01f)
+        {
+            transform.position = Vector3.MoveTowards(transform.position, targetPos, moveSpeed * Time.deltaTime);
+            yield return null;
+        }
+
+        transform.position = targetPos;
+        yield return new WaitForSeconds(0.05f);
+    }
+
+    private void SnapToXZ(Vector3 worldPos)
+    {
+        transform.position = new Vector3(worldPos.x, transform.position.y, worldPos.z);
     }
 }

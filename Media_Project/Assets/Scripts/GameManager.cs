@@ -1,31 +1,33 @@
 using UnityEngine;
-using System.Collections.Generic;
+using System.Collections;
 using System.Linq;
 
 [System.Serializable]
 public class Player
 {
     public string name = "Player";
-    public Color color = Color.white;
-    public PawnController[] pawns; // Assign in Inspector
+    public PawnController[] pawns; // assign in Inspector
 }
 
 public class GameManager : MonoBehaviour
 {
     public static GameManager Instance;
 
-    [Header("Players")]
+    [Header("Players (turn order)")]
     public Player[] players;
 
     [Header("Dice")]
-    public DiceRoller diceRoller;   // your existing dice script (with face detection etc.)
+    public DiceRoller diceRoller;
 
-    [Header("Turn State (read-only)")]
-    [SerializeField] private int currentPlayerIndex = 0;
-    [SerializeField] private int diceValue = 0;
-    public bool IsAwaitingPawnSelection { get; private set; } = false;
+    private int currentPlayerIndex = 0;
+    private bool waitingForMove = false;
 
-    private readonly List<PawnController> eligiblePawns = new();
+    // Selection state
+    private bool awaitingSelection = false;
+    private enum SelectionMode { None, EnterFromBase, MoveSelectedPawn }
+    private SelectionMode selectionMode = SelectionMode.None;
+    private int pendingSteps = 0;            // steps to move when selecting in MoveSelectedPawn
+    private PawnController pendingPawn = null; // pawn that just entered on a 6, to be moved on the next roll
 
     private void Awake()
     {
@@ -35,129 +37,182 @@ public class GameManager : MonoBehaviour
 
     private void Update()
     {
-        // Example input for testing
-        if (Input.GetKeyDown(KeyCode.Space) && !diceRoller.IsRolling && !IsAwaitingPawnSelection)
+        // Press Space to roll (only when not rolling / not moving / not selecting)
+        if (Input.GetKeyDown(KeyCode.Space) && !diceRoller.IsRolling && !waitingForMove && !awaitingSelection)
         {
             diceRoller.RollDice();
         }
     }
 
-    // Called by DiceRoller when it has a final number
+    // ========== Dice callback ==========
     public void OnDiceRolled(int value)
     {
-        diceValue = value;
-        var currentPawns = GetCurrentPlayerPawns();
+        var player = players[currentPlayerIndex];
+        Debug.Log($"{player.name} rolled {value}");
 
-        eligiblePawns.Clear();
-
-        // Determine which pawns can move based on the dice value
-        foreach (var pawn in currentPawns)
+        // If we have a pending pawn (entered on previous 6), move it now by this value.
+        if (pendingPawn != null)
         {
-            if (pawn == null || pawn.isMoving) continue;
+            var pawnToMove = pendingPawn;
+            pendingPawn = null;
 
-            if (!pawn.IsInPlay)
-            {
-                // In base: can only enter on a 6
-                if (diceValue == 6) eligiblePawns.Add(pawn);
-            }
-            else
-            {
-                // Already on board: allow moving (your PawnController already clamps to end)
-                eligiblePawns.Add(pawn);
-            }
-        }
-
-        if (eligiblePawns.Count == 0)
-        {
-            Debug.Log($"[{players[currentPlayerIndex].name}] has no movable pawns. Turn ends.");
-            EndTurn();
+            // Move by rolled value; if it was 6, keep the turn again.
+            StartCoroutine(MoveThen(pawnToMove, value, extraTurn: (value == 6)));
             return;
         }
 
-        if (eligiblePawns.Count == 1)
+        if (value == 6)
         {
-            MovePawn(eligiblePawns[0]); // Auto if only one choice
+            // Classic: choose a pawn.
+            // If you click a base pawn -> ENTER ONLY, then you roll again (and pendingPawn is set).
+            // If you click an in-play pawn -> MOVE 6, keep the turn.
+            awaitingSelection = true;
+            selectionMode = SelectionMode.EnterFromBase; // we allow both, but wording is fine; the handler checks state.
+            pendingSteps = 6;
+
+            // Highlight ALL your pawns (both base and in-play) — you choose one.
+            SetSelectableHighlights(on: true,
+                p => BelongsToCurrentPlayer(p) && !p.isMoving);
+
+            Debug.Log($"{player.name}: rolled 6 → click a pawn. (Base: enter only; In-play: move 6)");
+            return;
         }
-        else
+
+        // Not 6: you must move an in-play pawn (if any), then end turn.
+        var inPlay = CurrentPawns().Where(p => p.IsInPlay && !p.isMoving).ToArray();
+        if (inPlay.Length == 0)
         {
-            // Let player choose which pawn to move
-            IsAwaitingPawnSelection = true;
-            Debug.Log($"[{players[currentPlayerIndex].name}] select a pawn to move.");
-            SetHighlightForEligible(true);
+            EndTurn();
+            return;
         }
+        if (inPlay.Length == 1)
+        {
+            StartCoroutine(MoveThen(inPlay[0], value, extraTurn: false));
+            return;
+        }
+
+        // Multiple in-play → let player choose
+        awaitingSelection = true;
+        selectionMode = SelectionMode.MoveSelectedPawn;
+        pendingSteps = value;
+
+        SetSelectableHighlights(on: true,
+            p => BelongsToCurrentPlayer(p) && p.IsInPlay && !p.isMoving);
+
+        Debug.Log($"{player.name}: click a pawn to move {value} steps.");
     }
 
-    // Called by PawnController.OnMouseDown when player clicks a pawn
+    // ========== Pawn click from PawnController.OnMouseDown ==========
     public void OnPawnSelected(PawnController pawn)
     {
-        if (!IsAwaitingPawnSelection) return;
-        if (!BelongsToCurrentPlayer(pawn)) return;
-        if (!eligiblePawns.Contains(pawn)) return;
+        if (!awaitingSelection || pawn == null) return;
+        if (!BelongsToCurrentPlayer(pawn)) { Debug.Log("Not your pawn."); return; }
+        if (pawn.isMoving) { Debug.Log("Pawn is moving."); return; }
 
-        IsAwaitingPawnSelection = false;
-        SetHighlightForEligible(false);
-        MovePawn(pawn);
+        // Turn off highlights as we proceed
+        SetSelectableHighlights(false, _ => true);
+        awaitingSelection = false;
+
+        if (selectionMode == SelectionMode.EnterFromBase)
+        {
+            // Rolled 6 and waiting to use a pawn.
+            if (pawn.IsInBase)
+            {
+                // ENTER ONLY; no movement this roll. Then you roll again and we'll move this same pawn.
+                pawn.EnterBoard();
+                pendingPawn = pawn; // move this on the next roll
+                selectionMode = SelectionMode.None;
+                pendingSteps = 0;
+                Debug.Log($"{CurrentPlayer().name} brought out {pawn.name}. Roll again to move it.");
+                return;
+            }
+            else if (pawn.IsInPlay)
+            {
+                // Already out: move 6 now and keep the turn.
+                selectionMode = SelectionMode.None;
+                StartCoroutine(MoveThen(pawn, 6, extraTurn: true));
+                return;
+            }
+
+            // If neither, do nothing (shouldn't happen).
+            selectionMode = SelectionMode.None;
+            return;
+        }
+
+        if (selectionMode == SelectionMode.MoveSelectedPawn)
+        {
+            // Move chosen in-play pawn by pendingSteps; end turn unless it was a 6 branch.
+            if (!pawn.IsInPlay)
+            {
+                Debug.Log("Select a pawn already on the board.");
+                selectionMode = SelectionMode.None;
+                return;
+            }
+
+            bool extraTurn = (pendingSteps == 6);
+            var steps = pendingSteps;
+
+            selectionMode = SelectionMode.None;
+            pendingSteps = 0;
+
+            StartCoroutine(MoveThen(pawn, steps, extraTurn));
+            return;
+        }
     }
 
-    private void MovePawn(PawnController pawn)
+    // ========== Movement wrapper ==========
+    private IEnumerator MoveThen(PawnController pawn, int steps, bool extraTurn)
     {
-        if (!pawn.IsInPlay && diceValue == 6)
+        // Pawn might have finished and disabled
+        if (pawn == null || !pawn.gameObject.activeInHierarchy)
         {
-            pawn.EnterBoard(); // places onto waypoint 0 (keeps Y locked in your PawnController)
+            if (!extraTurn) EndTurn();
+            else Debug.Log($"{CurrentPlayer().name} keeps the turn (6).");
+            yield break;
+        }
+
+        waitingForMove = true;
+        pawn.Move(steps);
+        while (pawn != null && pawn.isMoving) yield return null;
+        waitingForMove = false;
+
+        if (extraTurn)
+        {
+            Debug.Log($"{CurrentPlayer().name} keeps the turn (rolled 6).");
         }
         else
-        {
-            pawn.Move(diceValue); // animated step movement
-        }
-    }
-
-    // Called by PawnController when its movement coroutine completes (or after EnterBoard)
-    public void OnPawnMoveComplete()
-    {
-        // Ludo rule: roll of 6 grants another turn
-        if (diceValue != 6)
         {
             EndTurn();
         }
-        else
-        {
-            Debug.Log($"[{players[currentPlayerIndex].name}] rolled 6 — gets another roll.");
-        }
     }
 
-    // Optional hook if you use the "disappear at end" feature
-    public void OnPawnReachedEnd(PawnController pawn)
-    {
-        Debug.Log($"[{players[currentPlayerIndex].name}] pawn finished: {pawn.name}");
-        // TODO: track finished pawns per player, check win condition, etc.
-    }
+    // ========== Helpers ==========
+    private Player CurrentPlayer() => players[currentPlayerIndex];
+    private PawnController[] CurrentPawns() => CurrentPlayer().pawns;
+
+    private bool BelongsToCurrentPlayer(PawnController pawn)
+        => CurrentPawns() != null && CurrentPawns().Contains(pawn);
 
     private void EndTurn()
     {
-        SetHighlightForEligible(false);
-        eligiblePawns.Clear();
-        IsAwaitingPawnSelection = false;
+        // clear state
+        awaitingSelection = false;
+        selectionMode = SelectionMode.None;
+        pendingSteps = 0;
+        pendingPawn = null;
 
         currentPlayerIndex = (currentPlayerIndex + 1) % players.Length;
         Debug.Log($"Next turn: {players[currentPlayerIndex].name}");
     }
 
-    private PawnController[] GetCurrentPlayerPawns()
+    // Highlight only the pawns that match 'predicate'
+    private void SetSelectableHighlights(bool on, System.Func<PawnController, bool> predicate)
     {
-        if (players == null || players.Length == 0) return System.Array.Empty<PawnController>();
-        var p = players[currentPlayerIndex];
-        return p?.pawns ?? System.Array.Empty<PawnController>();
-    }
-
-    private bool BelongsToCurrentPlayer(PawnController pawn)
-    {
-        return GetCurrentPlayerPawns().Contains(pawn);
-    }
-
-    // Simple visual feedback: call PawnController.SetHighlight if present
-    private void SetHighlightForEligible(bool on)
-    {
-        foreach (var p in eligiblePawns)
-            if (p != null) p.SetHighlight(on);
+        foreach (var p in players.SelectMany(pl => pl.pawns).Where(pp => pp != null))
+        {
+            bool shouldHighlight = on && predicate(p);
+            // If your PawnController doesn't have SetHighlight, comment the next line.
+            p.SetHighlight(shouldHighlight);
+        }
     }
 }

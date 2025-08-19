@@ -3,7 +3,7 @@ using System.Collections;
 
 public class DiceRoller : MonoBehaviour
 {
-    [Header("Face Mapping")]
+    [Header("Face Mapping (which local axis corresponds to which value)")]
     public int posY = 2, negY = 5;
     public int posX = 4, negX = 3;
     public int posZ = 1, negZ = 6;
@@ -14,6 +14,10 @@ public class DiceRoller : MonoBehaviour
     public float speed = 1f;
     public float stopThreshold = 0.1f;
     public float checkDelay = 1f;
+
+    [Header("Testing")]
+    public bool alwaysRollSix = true;               // <— toggle to force 6
+    public bool alignVisualToResult = true;         // <— rotate dice to show the result face on top when forcing
 
     public int CurrentValue { get; private set; }
     public bool IsRolling { get; private set; }
@@ -27,11 +31,8 @@ public class DiceRoller : MonoBehaviour
     private void Start()
     {
         rb = GetComponent<Rigidbody>();
-
-        // Store original spawn point and rotation
         spawnPosition = transform.position;
         spawnRotation = transform.rotation;
-
     }
 
     public void RollDice()
@@ -39,17 +40,16 @@ public class DiceRoller : MonoBehaviour
         if (IsRolling) return;
 
         ResetDice();
-
         IsRolling = true;
 
-        // Slightly randomized rotation before applying torque
+        // randomize start rotation for nicer look
         transform.rotation = Random.rotation;
 
-        // Clear previous velocity
+        // clear velocities
         rb.velocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
 
-        // Apply upward and sideways force
+        // throw direction
         Vector3 throwDirection = new Vector3(
             Random.Range(-0.5f, 0.5f),
             1f,
@@ -61,38 +61,50 @@ public class DiceRoller : MonoBehaviour
 
         rb.AddForce(throwDirection * scaledForce, ForceMode.Impulse);
 
-        // Apply strong random torque for spinning/revolving
-        Vector3 randomTorque = new Vector3(
-            Random.Range(-1f, 1f),
-            Random.Range(-1f, 1f),
-            Random.Range(-1f, 1f)
-        ).normalized * torque;
-
-        rb.AddTorque(randomTorque * scaledTorque, ForceMode.Impulse);
+        // strong random torque
+        Vector3 randomTorque = Random.insideUnitSphere.normalized * scaledTorque;
+        rb.AddTorque(randomTorque, ForceMode.Impulse);
 
         StartCoroutine(WaitForDiceToSettle());
     }
 
     private IEnumerator WaitForDiceToSettle()
     {
-        // Give physics time to react (IMPORTANT!)
-        yield return new WaitForSeconds(0.5f); // wait for dice to launch
+        // let physics kick in
+        yield return new WaitForSeconds(0.5f);
 
-        // Now wait for dice to stop moving
+        // wait until dice settles
         while (rb.velocity.magnitude > stopThreshold || rb.angularVelocity.magnitude > stopThreshold)
         {
             yield return null;
         }
 
-        // Optional: small delay before evaluating result
+        // small settle delay
         yield return new WaitForSeconds(checkDelay);
 
-        DetectFace();
-        IsRolling = false;
+        if (alwaysRollSix)
+        {
+            CurrentValue = 6;
 
+            if (alignVisualToResult)
+            {
+                // rotate so that the face for value=6 is up (world +Y)
+                AlignFaceOnTop(6);
+            }
+
+            Debug.Log("Dice rolled (forced): " + CurrentValue);
+        }
+        else
+        {
+            DetectFace(); // normal detection
+            Debug.Log("Dice rolled: " + CurrentValue);
+        }
+
+        IsRolling = false;
         GameManager.Instance.OnDiceRolled(CurrentValue);
 
-        yield return new WaitForSeconds(1f); // Let the player see the result
+        // show result a moment
+        yield return new WaitForSeconds(1f);
 
         ResetToSpawn();
     }
@@ -108,14 +120,7 @@ public class DiceRoller : MonoBehaviour
             -transform.forward// -Z
         };
 
-        int[] faceValues = {
-            posY,
-            negY,
-            posX,
-            negX,
-            posZ,
-            negZ
-        };
+        int[] faceValues = { posY, negY, posX, negX, posZ, negZ };
 
         float maxDot = -1f;
         int face = -1;
@@ -131,11 +136,32 @@ public class DiceRoller : MonoBehaviour
         }
 
         CurrentValue = face;
-        Debug.Log("Dice rolled: " + CurrentValue);
+    }
+
+    // Rotate the dice so the given face value is pointing upward (+Y in world space)
+    private void AlignFaceOnTop(int value)
+    {
+        // find which local axis corresponds to this face value
+        Vector3 localDir = Vector3.up; // default
+
+        if (value == posY) localDir = Vector3.up;
+        else if (value == negY) localDir = Vector3.down;
+        else if (value == posX) localDir = Vector3.right;
+        else if (value == negX) localDir = Vector3.left;
+        else if (value == posZ) localDir = Vector3.forward;
+        else if (value == negZ) localDir = Vector3.back;
+
+        // current world dir of that local axis:
+        Vector3 worldDir = transform.TransformDirection(localDir);
+
+        // rotate from current face direction to world up
+        Quaternion rot = Quaternion.FromToRotation(worldDir, Vector3.up);
+        transform.rotation = rot * transform.rotation;
     }
 
     public void ResetDice()
     {
+        if (rb == null) rb = GetComponent<Rigidbody>();
         rb.velocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         checkingFace = false;
@@ -149,7 +175,6 @@ public class DiceRoller : MonoBehaviour
 
     private IEnumerator AnimateResetToSpawn()
     {
-        // Disable physics
         rb.velocity = Vector3.zero;
         rb.angularVelocity = Vector3.zero;
         rb.isKinematic = true;
@@ -162,8 +187,9 @@ public class DiceRoller : MonoBehaviour
 
         while (elapsed < duration)
         {
-            transform.position = Vector3.Lerp(startPos, spawnPosition, elapsed / duration);
-            transform.rotation = Quaternion.Slerp(startRot, spawnRotation, elapsed / duration);
+            float t = elapsed / duration;
+            transform.position = Vector3.Lerp(startPos, spawnPosition, t);
+            transform.rotation = Quaternion.Slerp(startRot, spawnRotation, t);
             elapsed += Time.deltaTime;
             yield return null;
         }
@@ -171,7 +197,6 @@ public class DiceRoller : MonoBehaviour
         transform.position = spawnPosition;
         transform.rotation = spawnRotation;
 
-        // Re-enable physics
         rb.isKinematic = false;
     }
 }
