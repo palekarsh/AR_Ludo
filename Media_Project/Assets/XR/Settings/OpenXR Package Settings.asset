@@ -214,12 +214,7 @@ MonoBehaviour:
   - visibleName: Quest Pro
     manifestName: cambria
     enabled: 1
-  forceRemoveInternetPermission: 0
-  symmetricProjection: 0
-  systemSplashScreen: {fileID: 0}
-  optimizeBufferDiscards: 1
-  lateLatchingMode: 0
-  lateLatchingDebug: 0
+  forceRemoveInternetPermission: 1
 --- !u!114 &-3753789672300109955
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -328,8 +323,6 @@ MonoBehaviour:
   features: []
   m_renderMode: 1
   m_depthSubmissionMode: 0
-  m_optimizeBufferDiscards: 0
-  m_symmetricProjection: 0
 --- !u!114 &-2115807622118473979
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -379,8 +372,6 @@ MonoBehaviour:
   - {fileID: 1899274888374392255}
   m_renderMode: 1
   m_depthSubmissionMode: 0
-  m_optimizeBufferDiscards: 0
-  m_symmetricProjection: 0
 --- !u!114 &-424218465178877355
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -433,12 +424,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9f0ebc320a151d3408ea1e9fce54d40e, type: 3}
   m_Name: OpenXR Package Settings
   m_EditorClassIdentifier: 
-  Keys: 0100000004000000070000000d000000
+  Keys: 0100000004000000070000000d00000024000000
   Values:
   - {fileID: 7655993346093749263}
   - {fileID: 8329509463997147906}
   - {fileID: -1416968042193549193}
   - {fileID: -2401529145233681889}
+  - {fileID: 5341711522131228325}
 --- !u!114 &998509265650474981
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -542,6 +534,21 @@ MonoBehaviour:
   company: Unity
   priority: 0
   required: 0
+--- !u!114 &5341711522131228325
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b5a1f07dc5afe854f9f12a4194aca3fb, type: 3}
+  m_Name: VisionOS
+  m_EditorClassIdentifier: 
+  features: []
+  m_renderMode: 1
+  m_depthSubmissionMode: 0
 --- !u!114 &5900991769904433991
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -674,8 +681,6 @@ MonoBehaviour:
   - {fileID: -5850741138255276758}
   m_renderMode: 1
   m_depthSubmissionMode: 0
-  m_optimizeBufferDiscards: 0
-  m_symmetricProjection: 0
 --- !u!114 &8039658433953147872
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -711,8 +716,6 @@ MonoBehaviour:
   features: []
   m_renderMode: 1
   m_depthSubmissionMode: 0
-  m_optimizeBufferDiscards: 0
-  m_symmetricProjection: 0
 --- !u!114 &8340572548429884338
 MonoBehaviour:
   m_ObjectHideFlags: 0

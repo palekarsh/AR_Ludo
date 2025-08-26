@@ -38,6 +38,7 @@ RenderSettings:
   m_ReflectionIntensity: 1
   m_CustomReflection: {fileID: 0}
   m_Sun: {fileID: 0}
+  m_IndirectSpecularColor: {r: 0.18028301, g: 0.22571309, b: 0.30692127, a: 1}
   m_UseRadianceAmbientProbe: 0
 --- !u!157 &3
 LightmapSettings:
@@ -244,6 +245,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 30
     homeEntryIndex: 29
+    team: Green
     homeTiles:
     - {fileID: 732742200}
     - {fileID: 597605278}
@@ -901,6 +903,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 30
     homeEntryIndex: 29
+    team: Green
     homeTiles:
     - {fileID: 732742200}
     - {fileID: 597605278}
@@ -1033,6 +1036,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 0
     homeEntryIndex: 40
+    team: Green
     homeTiles:
     - {fileID: 599903783}
     - {fileID: 439386014}
@@ -1963,6 +1967,57 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: a63d2b887ed874ae29a541287fe7fba7, type: 3}
   m_PrefabInstance: {fileID: 649842358}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &541672454
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 541672456}
+  - component: {fileID: 541672457}
+  m_Layer: 0
+  m_Name: GameSetup
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &541672456
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 541672454}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: -0.78543854, y: -1.5492921, z: 0.052772522}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &541672457
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 541672454}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79070e13f2ea44c369035f995cbdd6f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  gameManager: {fileID: 1343722902}
+  diceRoller: {fileID: 1551069375}
+  defaultTeamOrder:
+  - Green
+  - Blue
+  - Yellow
+  - Red
 --- !u!1 &578956974
 GameObject:
   m_ObjectHideFlags: 0
@@ -2481,6 +2536,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 20
     homeEntryIndex: 19
+    team: Green
     homeTiles:
     - {fileID: 1599918744}
     - {fileID: 304879520}
@@ -2694,6 +2750,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 10
     homeEntryIndex: 9
+    team: Green
     homeTiles:
     - {fileID: 419575583}
     - {fileID: 1315639098}
@@ -3645,6 +3702,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 0
     homeEntryIndex: 40
+    team: Green
     homeTiles:
     - {fileID: 599903783}
     - {fileID: 439386014}
@@ -5112,6 +5170,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 10
     homeEntryIndex: 9
+    team: Green
     homeTiles:
     - {fileID: 419575583}
     - {fileID: 1315639098}
@@ -5924,6 +5983,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 30
     homeEntryIndex: 29
+    team: Green
     homeTiles:
     - {fileID: 732742200}
     - {fileID: 597605278}
@@ -6158,6 +6218,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 10
     homeEntryIndex: 9
+    team: Green
     homeTiles:
     - {fileID: 419575583}
     - {fileID: 1315639098}
@@ -6366,6 +6427,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 20
     homeEntryIndex: 19
+    team: Green
     homeTiles:
     - {fileID: 1599918744}
     - {fileID: 304879520}
@@ -6673,7 +6735,7 @@ MonoBehaviour:
   speed: 0.8
   stopThreshold: 0.05
   checkDelay: 1
-  alwaysRollSix: 1
+  alwaysRollSix: 0
   alignVisualToResult: 0
 --- !u!1 &1599918743
 GameObject:
@@ -7007,6 +7069,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 30
     homeEntryIndex: 29
+    team: Green
     homeTiles:
     - {fileID: 732742200}
     - {fileID: 597605278}
@@ -7342,6 +7405,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 0
     homeEntryIndex: 40
+    team: Green
     homeTiles:
     - {fileID: 599903783}
     - {fileID: 439386014}
@@ -7778,6 +7842,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 20
     homeEntryIndex: 19
+    team: Green
     homeTiles:
     - {fileID: 1599918744}
     - {fileID: 304879520}
@@ -8301,6 +8366,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 20
     homeEntryIndex: 19
+    team: Green
     homeTiles:
     - {fileID: 1599918744}
     - {fileID: 304879520}
@@ -8409,6 +8475,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 10
     homeEntryIndex: 9
+    team: Green
     homeTiles:
     - {fileID: 419575583}
     - {fileID: 1315639098}
@@ -8545,6 +8612,7 @@ MonoBehaviour:
     mainRing: {fileID: 1311385667}
     startIndex: 0
     homeEntryIndex: 40
+    team: Green
     homeTiles:
     - {fileID: 599903783}
     - {fileID: 439386014}
@@ -9391,3 +9459,4 @@ SceneRoots:
   - {fileID: 2116722342}
   - {fileID: 2055579494}
   - {fileID: 1311385666}
+  - {fileID: 541672456}

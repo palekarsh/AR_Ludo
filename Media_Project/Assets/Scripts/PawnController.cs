@@ -9,6 +9,9 @@ public class PlayerPath
     public int startIndex;             // where this pawn enters the ring
     public int homeEntryIndex;         // ring index where pawn leaves to home
 
+    [Header("Team")]
+    public string team; 
+
     [Header("Home stretch path")]
     public Transform[] homeTiles;      // ordered transforms for this pawn’s color lane
 }
